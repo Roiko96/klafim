@@ -110,7 +110,7 @@
     el.dataset.id = c.id;
     const where = `${K.LEVELS[g.level].emoji} ${K.LEVELS[g.level].name}` + (g.mode === 0 && g.level < 4 ? ` · קלף ${Math.min(g.n, K.STEP)} מתוך ${K.STEP}` : '');
     el.innerHTML = `<span class="tag">${K.TYPES[c.type]}</span><p class="ctext"><span>${esc(c.raw).split('{b}').join(`<b>${esc(c.partner)}</b>`)}</span></p><span class="cnum">${where}</span>`;
-    document.getElementById('tslot').innerHTML = c.secs ? `<button class="timer" data-act="timer" data-fid="timer"><span aria-hidden="true">⏱</span> <span id="tlabel">${secLabel(c.secs)}</span></button>` : '';
+    document.getElementById('tslot').innerHTML = c.secs ? `<button class="timer" data-act="timer"><span aria-hidden="true">⏱</span> <span id="tlabel">${secLabel(c.secs)}</span></button>` : '';
     if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
   }
   const secLabel = (s) => (s === 60 ? 'דקה' : s === 120 ? 'שתי דקות' : s + ' שניות') + ' · להפעיל';
@@ -131,7 +131,8 @@
   function markSeen(c) {
     const seen = LS.json('klf_seen', {});
     if (S.g.reshuffled) seen[S.g.reshuffled] = []; // החפיסה של הרמה נגמרה והתערבבה מחדש
-    (seen[c.level] = seen[c.level] || []).push(c.id);
+    const list = seen[c.level] = seen[c.level] || [];
+    if (!list.includes(c.id)) list.push(c.id);
     LS.set('klf_seen', JSON.stringify(seen));
   }
   function show(c, anim) {
@@ -253,7 +254,7 @@
     home() { if (history.state && history.state.klf === 'game') history.back(); else goHome(); },
     howto(el) { howto(el); },
     share() { share(); },
-    close(el) { const d = el.closest('dialog'); if (d) d.close(); },
+    close(el) { const d = el.closest('dialog'); if (d && d.close) d.close(); else if (d) d.remove(); },
   };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
@@ -265,6 +266,8 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'n1') { e.preventDefault(); document.getElementById('n2').focus(); } });
   window.addEventListener('popstate', () => { if (S.view === 'game') goHome(); });
 
+  // טעינה מחדש באמצע משחק מחזירה למסך הראשי: מנקים את סימון ה"משחק" מההיסטוריה, כדי ש"חזרה" לא תדרוש לחיצה מיותרת
+  try { if (history.state && history.state.klf) history.replaceState(null, ''); } catch (e) { /* בלי היסטוריה */ }
   render();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();

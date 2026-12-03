@@ -1,5 +1,6 @@
 // בדיקות קצה לקצה בדפדפן אמיתי (Chromium דרך Playwright) + בדיקת נגישות אוטומטית (axe).
 // שימוש: node test/e2e.js   (משתני סביבה: PLAYWRIGHT=נתיב לחבילה, AXE=נתיב ל-axe.min.js)
+// בדיקה מול האתר החי: BASE=https://klafim.roikodev.com node test/e2e.js
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const { start } = require('../tools/serve.js');
@@ -10,8 +11,11 @@ let pass = 0; const fails = [];
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name); } else { fails.push(name); console.log('X ' + name + (extra ? ' · ' + extra : '')); } };
 
 (async () => {
-  const srv = await start(0); const base = 'http://127.0.0.1:' + srv.address().port;
-  const browser = await chromium.launch();
+  const LIVE = (process.env.BASE || '').replace(/\/$/, '');
+  const srv = LIVE ? { close() {} } : await start(0); const base = LIVE || 'http://127.0.0.1:' + srv.address().port;
+  const PROXY = LIVE && (process.env.HTTPS_PROXY || process.env.https_proxy);
+  const browser = await chromium.launch(PROXY ? { proxy: { server: PROXY } } : {});
+  if (LIVE) console.log('בודק את האתר החי: ' + base);
   const problems = [], outside = [];
   const open = async (opts) => {
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 780 }, locale: 'he-IL' }, opts || {}));
@@ -103,6 +107,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   const saved = await cardText(p), savedTurn = await p.locator('#turn').innerText();
   await p.reload(); await p.waitForSelector('.home');
   ok('אחרי טעינה מחדש מוצע להמשיך את המשחק', await p.locator('[data-act=resume]').isVisible());
+  ok('טעינה מחדש באמצע משחק לא משאירה סימון "משחק" בהיסטוריה', await p.evaluate(() => !history.state));
   await axe(p, 'מסך ראשי עם משחק שמור');
   await p.click('[data-act=resume]'); await p.waitForSelector('.card .ctext');
   ok('ההמשך מחזיר בדיוק את אותו קלף ואותו תור', (await cardText(p)) === saved && (await p.locator('#turn').innerText()) === savedTurn);
@@ -172,6 +177,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   for (let i = 0; i < 59; i++) { await p.click('[data-act=next]'); if (first.has(await cardText(p))) again++; }
   ok('משחק חדש מתחיל מקלפים שעוד לא ראיתם (60 + 60 בלי חזרה)', again === 0, 'חזרו: ' + again);
   for (let i = 0; i < 100; i++) await p.click('[data-act=next]');
+  ok('רשימת הקלפים שנראו נשמרת בלי כפילויות', await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('klf_seen')); return Object.values(s).every((a) => new Set(a).size === a.length); }));
   ok('כשהחפיסה של הרמה נגמרת היא מתערבבת מחדש, והמשחק ממשיך', !!(await cardText(p)) && (await p.evaluate(() => JSON.parse(localStorage.getItem('klf_seen'))[1].length)) < 195);
   await ctx.close();
 
@@ -206,6 +212,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   ok('בלי אינטרנט: האתר נטען מהמכשיר והמשחק עובד, כולל עליית רמה', (await cardLevel(p)).includes('חום'));
   await p.goto(base + '/terms.html');
   ok('בלי אינטרנט: גם עמודי המידע נפתחים', (await p.locator('h1').innerText()) === 'תנאי שימוש');
+  ok('על המכשיר נשמר מטמון אחד בלבד, של הגרסה הנוכחית', await p.evaluate(async () => { const k = await caches.keys(); return k.length === 1 && /^klafim-v\d+$/.test(k[0]); }));
   await ctx.setOffline(false); await ctx.close();
 
   // ---------- בלי אחסון (גלישה פרטית מחמירה) ----------
@@ -223,6 +230,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
     ok('עמוד ' + h1 + ' נטען, עם קישור חזרה למשחק', (await p.locator('h1').innerText()) === h1 && (await p.locator('nav a').getAttribute('href')) === '/');
     await axe(p, h1);
   }
+  const sm = await (await ctx.request.get(base + '/sitemap.xml')).text(), rb = await (await ctx.request.get(base + '/robots.txt')).text();
+  ok('מפת האתר ו-robots.txt מוגשים, עם ארבעת העמודים', (sm.match(/<loc>https:\/\/klafim\.roikodev\.com\//g) || []).length === 4 && rb.includes('Sitemap: https://klafim.roikodev.com/sitemap.xml'));
   const r404 = await p.goto(base + '/nope');
   ok('כתובת שלא קיימת: 404 עם עמוד מסודר', r404.status() === 404 && (await p.locator('a.btn').getAttribute('href')) === '/');
   await ctx.close();

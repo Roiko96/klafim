@@ -1,6 +1,6 @@
 // Service worker של "הקלפים": שומר את המשחק על המכשיר כדי שייפתח מיד ויעבוד גם בלי אינטרנט.
-const VERSION = 'klafim-v2';
-const SHELL = ['/', '/app.css?v=2', '/engine.js?v=2', '/cards1.js?v=2', '/cards2.js?v=2', '/cards3.js?v=2', '/cards4.js?v=2', '/app.js?v=2', '/manifest.json', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/privacy.html', '/terms.html', '/accessibility.html'];
+const VERSION = 'klafim-v3';
+const SHELL = ['/', '/app.css?v=3', '/engine.js?v=3', '/cards1.js?v=3', '/cards2.js?v=3', '/cards3.js?v=3', '/cards4.js?v=3', '/app.js?v=3', '/manifest.json', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/privacy.html', '/terms.html', '/accessibility.html'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION)
@@ -20,14 +20,15 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(page, copy)).catch(() => {}); }
       return res;
-    }).catch(() => caches.match(page).then((hit) => hit || caches.match('/'))));
+    }).catch(() => caches.open(VERSION).then((c) => c.match(page).then((hit) => hit || c.match('/')))));
     return;
   }
-  e.respondWith(caches.match(req).then((hit) => {
+  // שאר הקבצים: מהמטמון של הגרסה הזאת בלבד (לא ממטמון ישן), ובמקביל מתעדכנים מהרשת
+  e.respondWith(caches.open(VERSION).then((c) => c.match(req).then((hit) => {
     const net = fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {}); }
+      if (res.ok) c.put(req, res.clone()).catch(() => {});
       return res;
     }).catch(() => hit);
     return hit || net;
-  }));
+  })));
 });
