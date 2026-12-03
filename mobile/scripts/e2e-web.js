@@ -110,7 +110,7 @@ const T = (id) => `[data-testid="${id}"]`;
   // צילומי מסך לחנויות: רק מרמות 1 ו-2, בדיוק מה שהמשתמש רואה
   if (SHOTS) {
     fs.mkdirSync(SHOTS, { recursive: true });
-    for (const [prefix, vp, dpr] of [['ios69', { width: 440, height: 956 }, 3], ['android', { width: 360, height: 780 }, 3]]) {
+    for (const [prefix, vp, dpr] of [['ios63', { width: 402, height: 874 }, 3], ['android', { width: 360, height: 780 }, 3]]) {
       ({ ctx, p } = await open(vp, dpr));
       const shot = (n) => p.screenshot({ path: path.join(SHOTS, `${prefix}-${n}.png`) });
       await tap(p, 'enter'); await p.fill(T('n1'), 'נועה'); await p.fill(T('n2'), 'איתי'); await p.locator(T('n2')).blur(); await shot('1-home');
