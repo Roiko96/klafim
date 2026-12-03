@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {}
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "language": "he",
+        "sku": "com.roikodev.klafim",
+        "appleTeamId": "22UJU5D3F4",
+        "appName": "הקלפים - משחק קלפים זוגי"
+      }
+    }
+  }
+}
