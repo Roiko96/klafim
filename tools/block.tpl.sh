@@ -4,7 +4,7 @@
 __NAME___run() {
   local DOM=klafim.roikodev.com C=__COMMIT__ V=__V__ N=__COUNT__ CARDS=__CARDS__
   local ROOT=${KLAFIM_ROOT:-/srv/klafim} NGX=${KLAFIM_NGX:-/etc/nginx} RAW=${KLAFIM_RAW:-https://raw.githubusercontent.com/Roiko96/klafim}
-  local TS BK PUB TMP OLD CONF LINK="" OTHER MAN f want got HAD_PUB="" HAD_CONF="" MADE_CONF="" L6="" SCHEME=http IP="" DNS="" PASS=0 BAD="" NOCERT="" WHY_NOCERT=""
+  local TS BK PUB TMP OLD CONF LINK="" OTHER MAN f want got HAD_PUB="" HAD_CONF="" MADE_CONF="" L6="" SCHEME=http IP="" DNS="" PASS=0 BAD="" NOCERT="" TODO=""
   TS=$(date +%F-%H%M%S); BK=${KLAFIM_BK:-/root/backups}/__NAME__-$TS; PUB=$ROOT/public; TMP=$ROOT/.new-$TS; OLD=$ROOT/.old-$TS
   echo "=================================================================="
   echo " __NAME__ · מה: __WHAT__"
@@ -99,7 +99,7 @@ server {
 
     expires -1;
     gzip on;
-    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
     error_page 404 /404.html;
 
     location / {
@@ -154,9 +154,9 @@ KLAFIMNG
   if [ "$SCHEME" = https ]; then
     echo "    V כבר יש תעודה מוגדרת, לא נוגע"
   elif [ -z "$IP" ] || [ "$IP" != "$DNS" ]; then
-    NOCERT=1; WHY_NOCERT="ה-DNS של $DOM לא מצביע לשרת הזה (צריך: A | klafim | ${IP:-168.231.79.3} | DNS only)"
+    NOCERT="ה-DNS של $DOM לא מצביע לשרת הזה"; TODO="ב-Cloudflare: A | klafim | ${IP:-168.231.79.3} | DNS only (ענן אפור), ואז להדביק שוב את אותו בלוק. הוא ימשיך מכאן."
   elif ! command -v certbot >/dev/null; then
-    NOCERT=1; WHY_NOCERT="certbot לא מותקן בשרת"
+    NOCERT="certbot לא מותקן בשרת"; TODO="לשלוח לי את הפלט."
   else
     cp -a "$CONF" "$BK/nginx.pre-certbot"
     if certbot --nginx -d "$DOM" --non-interactive --redirect --keep-until-expiring && nginx -t >/dev/null 2>&1; then
@@ -166,7 +166,7 @@ KLAFIMNG
       echo "X certbot נכשל (השגיאה למעלה). מחזיר את קובץ ה-nginx למצב שלפני התעודה."
       cp -a "$BK/nginx.pre-certbot" "$CONF"
       if nginx -t >/dev/null 2>&1; then systemctl reload nginx 2>/dev/null || nginx -s reload; echo "V האתר נשאר ב-HTTP. שאר האתרים לא הושפעו."; else echo "X nginx -t נכשל גם אחרי ההחזרה. לשלוח לי את הפלט:"; nginx -t; fi
-      NOCERT=1; WHY_NOCERT="certbot נכשל. לחכות שתי דקות ולהדביק שוב את אותו בלוק"
+      NOCERT="certbot נכשל"; TODO="לחכות שתי דקות ולהדביק שוב את אותו בלוק. אם זה נכשל שוב, לשלוח לי את הפלט."
     fi
   fi
 
@@ -174,7 +174,7 @@ KLAFIMNG
   ok() { echo "    V $1"; PASS=$((PASS+1)); }
   bad() { echo "    X $1"; BAD=1; }
   if [ -n "$NOCERT" ] || [ -z "$IP" ]; then
-    echo "    ! מדלג: עדיין אין HTTPS ($WHY_NOCERT)"
+    echo "    ! מדלג על הבדיקות מבחוץ: עדיין אין HTTPS ($NOCERT)"
   else
     [ "$(R "$IP" -o /dev/null -w '%{http_code}' "https://$DOM/")" = 200 ] && ok "https://$DOM חי, עם תעודה תקפה" || bad "https://$DOM לא עונה 200"
     R "$IP" "https://$DOM/" | grep -q '<title>הקלפים' && ok "העמוד הראשי נטען (גרסה $V)" || bad "העמוד הראשי לא נטען"
@@ -191,8 +191,8 @@ KLAFIMNG
 
   echo "=================================================================="
   if [ -n "$NOCERT" ]; then
-    echo " בוצע חלקית: האתר מותקן ו-nginx מגיש אותו, אבל עדיין בלי HTTPS. גיבוי ב-$BK"
-    echo " נשאר: $WHY_NOCERT. אחר כך להדביק שוב את אותו בלוק, והוא ימשיך מכאן."
+    echo " בוצע חלקית: האתר מותקן ו-nginx מגיש אותו, אבל עדיין בלי HTTPS ($NOCERT). גיבוי ב-$BK"
+    echo " נשאר: $TODO"
   elif [ -n "$BAD" ]; then
     echo " בוצע חלקית: האתר מותקן, אבל יש בדיקה שנכשלה (מסומנת ב-X). גיבוי ב-$BK"
     echo " נשאר: לשלוח לי את הפלט."
