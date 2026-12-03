@@ -1,14 +1,14 @@
-# klafim03 · עדכון הקלפים לגרסה 3: תיקוני QA ומפת אתר לגוגל.
+# klafim03 · עדכון הקלפים לגרסה 3: תיקוני QA, מפת אתר וקובץ אימות לגוגל.
 # "הקלפים" הוא אתר סטטי: nginx מגיש קבצים מתיקייה אחת. אין קונטיינר, אין פורט, אין מסד נתונים.
 # הקובץ הזה נוצר אוטומטית על ידי tools/mkblock.js. לא עורכים אותו ביד.
 klafim03_run() {
-  local DOM=klafim.roikodev.com C=2634e58899ac4f4b6b1a43fcf85c6e5ca1638086 V=3 N=22 CARDS=776
+  local DOM=klafim.roikodev.com C=52b6d852c5963e4fdd6fedbe450707808552a265 V=3 N=23 CARDS=776
   local ROOT=${KLAFIM_ROOT:-/srv/klafim} NGX=${KLAFIM_NGX:-/etc/nginx} RAW=${KLAFIM_RAW:-https://raw.githubusercontent.com/Roiko96/klafim}
   local TS BK PUB TMP OLD CONF LINK="" OTHER MAN f want got HAD_PUB="" HAD_CONF="" MADE_CONF="" L6="" SCHEME=http IP="" DNS="" PASS=0 BAD="" NOCERT="" TODO=""
   TS=$(date +%F-%H%M%S); BK=${KLAFIM_BK:-/root/backups}/klafim03-$TS; PUB=$ROOT/public; TMP=$ROOT/.new-$TS; OLD=$ROOT/.old-$TS
   echo "=================================================================="
-  echo " klafim03 · מה: עדכון הקלפים לגרסה 3: תיקוני QA ומפת אתר לגוגל."
-  echo " למה:  בדיקת QA מלאה על האתר החי מצאה ארבעה דברים קטנים לתקן, והאתר צריך מפת אתר כדי שגוגל ימצא אותו."
+  echo " klafim03 · מה: עדכון הקלפים לגרסה 3: תיקוני QA, מפת אתר וקובץ אימות לגוגל."
+  echo " למה:  בדיקת QA מלאה על האתר החי מצאה ארבעה דברים קטנים לתקן, והאתר צריך מפת אתר וקובץ אימות כדי להגיש אותו לגוגל."
   echo " נוגע רק ב: $ROOT וקובץ nginx אחד של $DOM (נוצר רק אם הוא עוד לא קיים)."
   echo " לא נוגע ב: tod, טריוויה, הילד איתי, EFS flow, RK CRM, לוח העיר, בתוקף, וההגדרות הכלליות של nginx."
   echo "=================================================================="
@@ -41,6 +41,7 @@ e169624773883199897cd360edd632e06271364abce0f24d35f37ed55870aa22 public/cards2.j
 8ea48be20984f1a733a8652b27c75c89d9c76ade7a6ffd3db0893b2e48328012 public/cards3.js
 c4737b630065a4b4cc82d63412a92d66f21b783a32e8bd02ff714e999bbc1d78 public/cards4.js
 b7cc25eef0732b388fb72d341279f8a834485825a9e9cb7523c60a93d8b8c1d1 public/engine.js
+63ae1aa56e502ded41dc3143f44af0b9e3ef6b4be2bc00ffb3477b1a774d63fc public/googlee42653728a907f29.html
 492c616b25bb099763c9a33ed0145a6d913cbd89488e69da48beda4d9f5d2732 public/icons/apple-touch-icon.png
 715019b1dfca2809c93f3ca0cc7fdf4fd55751909e1ca32a18cea43a65f01ef7 public/icons/icon-192.png
 79e4961d415600aad5dde9a4a97efd5c3e9f7657c0339a389086f74bc59a92f1 public/icons/icon-512.png
@@ -219,7 +220,7 @@ KLAFIMNG
     echo " נשאר: לשלוח לי את הפלט."
   else
     echo " בוצע: הקלפים גרסה 3 באוויר, 776 קלפים · https://$DOM · גיבוי ב-$BK"
-    echo " נשאר: לשלוח לי את הפלט, ולרענן את האתר בטלפון."
+    echo " נשאר: לשלוח לי את הפלט. אחריו אאמת את האתר ב-Google Search Console ואגיש את מפת האתר."
   fi
   echo " רעיונות להמשך: עוד קלפים (היעד הבא 1,000), חבילות נושא, קלף ביום, וקישור מ-roikodev.com."
   echo " ביטול מלא: rm -f $CONF $LINK; rm -rf $ROOT; nginx -t && systemctl reload nginx"
