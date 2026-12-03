@@ -45,6 +45,8 @@
     const names = LS.json('klf_names', ['', '']);
     const mode = Number(LS.get('klf_mode', '0')) || 0;
     const saved = K.restore(LS.json('klf_game', null), decks);
+    const fresh = LS.get('klf_new', '') === '1';
+    const who = (v, name, desc) => `<label class="lv who"><input type="radio" name="who" value="${v}"${fresh === (v === 1) ? ' checked' : ''}><span class="lv-t"><b>${name}</b><small>${desc}</small></span></label>`;
     const opt = (m, emoji, name, desc, tag) => `<label class="lv lv${m}"><input type="radio" name="mode" value="${m}"${mode === m ? ' checked' : ''}><span class="lv-e" aria-hidden="true">${emoji}</span><span class="lv-t"><b>${name}${tag ? ` <i>${tag}</i>` : ''}</b><small>${desc}</small></span></label>`;
     return `<main class="home">
       <header class="top">${LOGO}<h1 tabindex="-1">הקלפים</h1><p class="sub">משחק קלפים זוגי. נועז בדיוק כמה שתבחרו.</p></header>
@@ -57,6 +59,9 @@
             <label class="sr" for="n2">שם שני</label><input id="n2" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="שם שני" value="${esc(names[1] || '')}">
           </div>
           <p class="err" id="err" role="alert">${esc(S.err)}</p>
+        </fieldset>
+        <fieldset class="seg"><legend>מה אתם?</legend>
+          ${who(0, 'כבר זוג', 'מכירים היטב')}${who(1, 'רק הכרנו', 'דייטים ראשונים')}
         </fieldset>
         <fieldset class="levels"><legend>איפה מתחילים?</legend>
           ${opt(0, '🎢', 'מסע מלא', 'מתחילים רגוע, ומתחממים מרמה לרמה', 'מומלץ')}
@@ -102,7 +107,9 @@
     document.getElementById('turn').innerHTML = c.type === 't' ? 'קלף לשניכם' : `התור של <b>${esc(c.name)}</b>`;
     const el = document.getElementById('card');
     el.className = 'card t-' + c.type;
-    el.innerHTML = `<span class="tag">${K.TYPES[c.type]}</span><p class="ctext"><span>${esc(c.raw).split('{b}').join(`<b>${esc(c.partner)}</b>`)}</span></p><span class="cnum">${K.LEVELS[g.level].emoji} ${K.LEVELS[g.level].name}${g.mode === 0 ? ' · מסע מלא' : ''}</span>`;
+    el.dataset.id = c.id;
+    const where = `${K.LEVELS[g.level].emoji} ${K.LEVELS[g.level].name}` + (g.mode === 0 && g.level < 4 ? ` · קלף ${Math.min(g.n, K.STEP)} מתוך ${K.STEP}` : '');
+    el.innerHTML = `<span class="tag">${K.TYPES[c.type]}</span><p class="ctext"><span>${esc(c.raw).split('{b}').join(`<b>${esc(c.partner)}</b>`)}</span></p><span class="cnum">${where}</span>`;
     document.getElementById('tslot').innerHTML = c.secs ? `<button class="timer" data-act="timer" data-fid="timer"><span aria-hidden="true">⏱</span> <span id="tlabel">${secLabel(c.secs)}</span></button>` : '';
     if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) { el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
   }
@@ -137,7 +144,8 @@
   function startGame() {
     const n1 = document.getElementById('n1').value.trim().slice(0, 14), n2 = document.getElementById('n2').value.trim().slice(0, 14);
     const mode = Number((app.querySelector('input[name="mode"]:checked') || {}).value) || 0;
-    LS.set('klf_names', JSON.stringify([n1, n2])); LS.set('klf_mode', String(mode));
+    const fresh = (app.querySelector('input[name="who"]:checked') || {}).value === '1';
+    LS.set('klf_names', JSON.stringify([n1, n2])); LS.set('klf_mode', String(mode)); LS.set('klf_new', fresh ? '1' : '0');
     if (!n1 || !n2) {
       S.err = 'כותבים שני שמות, כדי שהקלפים ידעו למי לפנות.';
       document.getElementById('err').textContent = S.err;
@@ -145,7 +153,7 @@
       return;
     }
     S.err = '';
-    S.g = K.newGame({ names: [n1, n2], mode, seen: LS.json('klf_seen', {}) }, decks, Math.random);
+    S.g = K.newGame({ names: [n1, n2], mode, fresh, seen: LS.json('klf_seen', {}) }, decks, Math.random);
     enterGame(K.next(S.g, decks, Math.random));
   }
   function enterGame(card) {
@@ -203,7 +211,8 @@
     d.innerHTML = `<div class="sh"><h2 id="how-t">איך משחקים</h2><button class="icon" data-act="close" aria-label="סגירה">✕</button></div>
       <ol class="how">
         <li>יושבים קרוב. בכל תור אחד מכם פותח קלף.</li>
-        <li><b>שאלה</b>: עונים בכנות. <b>משימה</b>: מבצעים. <b>ביחד</b>: קלף לשניכם. <b>צחוקים</b>: בשביל לשחרר.</li>
+        <li><b>שאלה</b>: עונים בכנות. <b>וידוי</b>: מספרים משהו מהעבר, בלי להתחמק. <b>משימה</b>: מבצעים. <b>ביחד</b>: קלף לשניכם. <b>צחוקים</b>: בשביל לשחרר.</li>
+        <li>רק הכרתם? בוחרים "רק הכרנו" במסך הראשי, והקלפים לא יניחו שיש לכם עבר משותף.</li>
         <li>קלף עם שעון? לוחצים על השעון, והוא סופר בשבילכם.</li>
         <li>לא מתאים עכשיו? לוחצים "דילוג". בלי הסברים ובלי פרצופים.</li>
         <li>ארבע רמות חום: ✨ ניצוץ, 🌶️ חום, 🔥 אש, 😈 בלי בלמים. ב"מסע מלא" עולים רמה כל ${K.STEP} קלפים, ותמיד אפשר לעבור רמה בכפתורים שלמעלה.</li>

@@ -63,6 +63,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   ok('מקלדת: Enter בשם השני מתחיל משחק', !!(await p.$('.game')));
 
   // ---------- מסע מלא ----------
+  ok('במסע מלא רואים כמה קלפים נשארו עד הרמה הבאה', (await cardLevel(p)).includes('קלף 1 מתוך 12'));
   ok('מסע מלא מתחיל ברמה 1 (ניצוץ), והכפתור שלה מסומן', (await cardLevel(p)).includes('ניצוץ') && (await p.locator('.chip.lv1').getAttribute('aria-pressed')) === 'true');
   await axe(p, 'מסך המשחק');
   const seenTexts = new Set([await cardText(p)]); let repeats = 0, turnsOk = true, prevTurn = await p.locator('#turn').innerText(), prevType = await p.locator('.tag').innerText();
@@ -122,7 +123,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
     if (await p.$('.timer')) { timed = true; break; }
     await p.click('[data-act=next]');
   }
-  ok('רמה קבועה: כל הקלפים מהרמה שנבחרה, בלי עלייה אוטומטית', allL3 && !(await cardLevel(p)).includes('מסע'));
+  ok('רמה קבועה: כל הקלפים מהרמה שנבחרה, בלי עלייה אוטומטית', allL3 && !(await cardLevel(p)).includes('מתוך'));
   ok('יש קלפים עם שעון', timed);
   if (timed) {
     const before = await p.locator('#tlabel').innerText();
@@ -138,6 +139,28 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   }
   await ctx.close();
 
+  // ---------- רק הכרנו ----------
+  ({ ctx, p } = await open());
+  await enterHome(p);
+  ok('ברירת המחדל היא "כבר זוג"', await p.isChecked('input[name=who][value="0"]'));
+  await p.check('input[name=who][value="1"]');
+  await axe(p, 'מסך ראשי עם "רק הכרנו"');
+  await startGame(p, 'מאיה', 'עומר', 1);
+  const audOf = () => p.evaluate(() => { const d = window.KLAFIM.parseAll(window.KLAFIM_RAW); return window.KLAFIM.find(d, document.getElementById('card').dataset.id).aud; });
+  let oldSeen = 0, types = new Set();
+  for (let i = 0; i < 175; i++) { if ((await audOf()) === 'old') oldSeen++; types.add(await p.locator('.tag').innerText()); await p.click('[data-act=next]'); }
+  ok('"רק הכרנו": 175 קלפים (כולל ערבוב מחדש) בלי אף קלף שמניח עבר משותף', oldSeen === 0, 'נמצאו: ' + oldSeen);
+  ok('חמישה סוגי קלפים מופיעים, כולל "וידוי"', ['שאלה', 'וידוי', 'משימה', 'ביחד', 'צחוקים'].every((t) => types.has(t)), [...types].join(','));
+  for (const l of [2, 3, 4]) { await p.click('.chip.lv' + l); for (let i = 0; i < 25; i++) { if ((await audOf()) === 'old') oldSeen++; await p.click('[data-act=next]'); } }
+  ok('"רק הכרנו" נשמר גם אחרי מעבר רמות', oldSeen === 0);
+  await p.reload(); await p.waitForSelector('.home');
+  ok('הבחירה "רק הכרנו" נזכרת, והמשחק השמור ממשיך באותו מצב', await p.isChecked('input[name=who][value="1"]') && await p.evaluate(() => JSON.parse(localStorage.getItem('klf_game')).fresh === true));
+  // משחק שנשמר בגרסה הקודמת של האתר (בלי השדה החדש) עדיין נפתח
+  await p.evaluate(() => { const g = JSON.parse(localStorage.getItem('klf_game')); delete g.fresh; g.cur = { id: '1-1' }; g.level = 1; localStorage.setItem('klf_game', JSON.stringify(g)); });
+  await p.reload(); await p.waitForSelector('.home'); await p.click('[data-act=resume]'); await p.waitForSelector('.card .ctext');
+  ok('משחק שנשמר בגרסה 1 של האתר ממשיך לעבוד', (await cardText(p)).includes('בפעם הראשונה'));
+  await ctx.close();
+
   // ---------- זיכרון קלפים בין משחקים ----------
   ({ ctx, p } = await open());
   await enterHome(p); await startGame(p, 'א', 'ב', 1);
@@ -148,8 +171,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   let again = first.has(await cardText(p)) ? 1 : 0;
   for (let i = 0; i < 59; i++) { await p.click('[data-act=next]'); if (first.has(await cardText(p))) again++; }
   ok('משחק חדש מתחיל מקלפים שעוד לא ראיתם (60 + 60 בלי חזרה)', again === 0, 'חזרו: ' + again);
-  for (let i = 0; i < 60; i++) await p.click('[data-act=next]');
-  ok('כשהחפיסה של הרמה נגמרת היא מתערבבת מחדש, והמשחק ממשיך', !!(await cardText(p)) && (await p.evaluate(() => JSON.parse(localStorage.getItem('klf_seen'))[1].length)) < 147);
+  for (let i = 0; i < 100; i++) await p.click('[data-act=next]');
+  ok('כשהחפיסה של הרמה נגמרת היא מתערבבת מחדש, והמשחק ממשיך', !!(await cardText(p)) && (await p.evaluate(() => JSON.parse(localStorage.getItem('klf_seen'))[1].length)) < 195);
   await ctx.close();
 
   // ---------- קלט עוין ושמות ארוכים, מסך צר ----------
