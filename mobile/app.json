@@ -38,12 +38,39 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      ["expo-localization", { "supportsRTL": true, "forcesRTL": true, "supportedLocales": ["he"] }],
-      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 180, "resizeMode": "contain", "backgroundColor": "#1C0F22" }],
-      ["./plugins/withDisplayName", { "name": "הקלפים" }]
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true,
+          "supportedLocales": [
+            "he"
+          ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#1C0F22"
+        }
+      ],
+      [
+        "./plugins/withDisplayName",
+        {
+          "name": "הקלפים"
+        }
+      ]
     ],
     "backgroundColor": "#1C0F22",
     "scheme": "klafim",
-    "owner": "roikodev"
+    "owner": "roikodev",
+    "extra": {
+      "eas": {
+        "projectId": "5c41023c-b4c0-4111-ac62-55eac9b6bb48"
+      }
+    }
   }
 }
