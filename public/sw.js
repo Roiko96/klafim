@@ -1,6 +1,6 @@
 // Service worker של "הקלפים": שומר את המשחק על המכשיר כדי שייפתח מיד ויעבוד גם בלי אינטרנט.
-const VERSION = 'klafim-v4';
-const SHELL = ['/', '/app.css?v=4', '/engine.js?v=4', '/cards1.js?v=4', '/cards2.js?v=4', '/cards3.js?v=4', '/cards4.js?v=4', '/app.js?v=4', '/manifest.json', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/privacy.html', '/terms.html', '/accessibility.html'];
+const VERSION = 'klafim-v5';
+const SHELL = ['/', '/app.css?v=5', '/engine.js?v=5', '/cards1.js?v=5', '/cards2.js?v=5', '/cards3.js?v=5', '/cards4.js?v=5', '/app.js?v=5', '/manifest.json', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/badge-app-store-he.svg', '/icons/badge-google-play-he.png', '/privacy.html', '/terms.html', '/accessibility.html'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION)

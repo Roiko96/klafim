@@ -28,6 +28,25 @@
     toastT = setTimeout(() => { toastEl.classList.remove('on'); }, 3200);
   }
 
+  // הורדת האפליקציה: התגים הרשמיים של אפל ושל גוגל, בלי שום שינוי בקבצים (שמורים אצלנו, בלי טעינה מאתרים אחרים).
+  // באייפון ובאייפד רק App Store, באנדרואיד רק Google Play, ובמחשב שניהם. לפי הכללים של אפל, App Store ראשון בשורה.
+  // GP_LIVE: מדליקים כשגוגל מאשרת את האפליקציה. עד אז התג של גוגל לא מוצג, ובאנדרואיד לא מוצג כלום.
+  const STORE_IOS = 'https://apps.apple.com/il/app/id6842601387';
+  const STORE_ANDROID = 'https://play.google.com/store/apps/details?id=com.roikodev.klafim';
+  const GP_LIVE = false;
+  const PLAT = (() => {
+    const ua = navigator.userAgent || '';
+    if (/android/i.test(ua)) return 'android';
+    if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+    return '';
+  })();
+  function stores() {
+    const ios = PLAT !== 'android';
+    const gp = GP_LIVE && PLAT !== 'ios';
+    if (!ios && !gp) return '';
+    return `<section class="stores" aria-labelledby="stores-h"><h2 id="stores-h" class="stores-h">גם באפליקציה</h2><div class="stores-row">${ios ? `<a class="store" href="${STORE_IOS}" target="_blank" rel="noopener" data-fid="store-ios"><img src="/icons/badge-app-store-he.svg" alt="להורדה ב-App Store" width="139" height="48"><span class="sr"> (נפתח בלשונית חדשה)</span></a>` : ''}${gp ? `<a class="store" href="${STORE_ANDROID}" target="_blank" rel="noopener" data-fid="store-android"><img class="gp" src="/icons/badge-google-play-he.png" alt="כעת ב-Google Play" width="185" height="71"><span class="sr"> (נפתח בלשונית חדשה)</span></a>` : ''}</div></section>`;
+  }
+
   // ---------- מסכים ----------
   function vGate() {
     return `<main class="gate">
@@ -38,6 +57,7 @@
       <button class="btn primary" data-act="enter">אנחנו מעל 18, נכנסים</button>
       <a class="btn ghost" href="https://www.google.com/" rel="noopener">יציאה</a>
       <p class="consent">בכניסה מסכימים ל<a href="/terms.html">תנאי השימוש</a> ול<a href="/privacy.html">מדיניות הפרטיות</a>.</p>
+      ${stores()}
     </main>`;
   }
 
@@ -70,6 +90,7 @@
         <button class="btn ${saved ? 'ghost' : 'primary'}" type="submit" data-act="start">${saved ? 'משחק חדש' : 'מתחילים'}</button>
       </form>
       <div class="row"><button class="btn small" data-act="howto">איך משחקים</button><button class="btn small" data-act="share">שיתוף</button></div>
+      ${stores()}
       <p class="stat">${TOTAL} קלפים · 4 רמות · הכול נשאר על המכשיר שלכם</p>
       <footer class="legal"><p><a href="/privacy.html">מדיניות פרטיות</a> · <a href="/terms.html">תנאי שימוש</a> · <a href="/accessibility.html">הצהרת נגישות</a></p><p>פיתוח - <a href="https://roikodev.com" rel="noopener">roikodev.com</a></p></footer>
     </main>`;

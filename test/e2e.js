@@ -55,6 +55,27 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   ok('אישור הגיל נזכר אחרי טעינה מחדש', !!(await p.$('.home')));
   await axe(p, 'מסך ראשי');
 
+  // ---------- תגי החנויות ----------
+  const storeInfo = (pg) => pg.evaluate(() => Array.from(document.querySelectorAll('.store')).map((a) => { const i = a.querySelector('img'); const r = i.getBoundingClientRect(); return { fid: a.dataset.fid, href: a.href, target: a.target, rel: a.rel, alt: i.alt, loaded: i.complete && i.naturalWidth > 0, h: r.height, w: r.width }; }));
+  await p.waitForFunction(() => Array.from(document.querySelectorAll('.store img')).every((i) => i.complete && i.naturalWidth > 0));
+  const stHome = await storeInfo(p);
+  ok('מסך ראשי במחשב: רק תג App Store (גוגל עוד לא באוויר)', stHome.length === 1 && stHome[0].fid === 'store-ios', JSON.stringify(stHome));
+  ok('התג של App Store: הקישור לאפליקציה, נפתח בלשונית חדשה, טקסט חלופי, בגובה 48', stHome[0] && stHome[0].href === 'https://apps.apple.com/il/app/id6842601387' && stHome[0].target === '_blank' && /noopener/.test(stHome[0].rel) && stHome[0].alt === 'להורדה ב-App Store' && stHome[0].loaded && Math.abs(stHome[0].h - 48) < 0.6, JSON.stringify(stHome[0]));
+  ok('התג לא חורג מרוחב המסך', stHome[0] && (await p.evaluate(() => { const r = document.querySelector('.store img').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })));
+  for (const [who, ua, want] of [
+    ['אייפון', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', ['store-ios']],
+    ['אנדרואיד', 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', []],
+  ]) {
+    const o = await open({ userAgent: ua });
+    await o.p.goto(base + '/'); await o.p.waitForSelector('.gate');
+    const g = (await storeInfo(o.p)).map((x) => x.fid);
+    await o.p.click('[data-act=enter]'); await o.p.waitForSelector('.home');
+    const h = (await storeInfo(o.p)).map((x) => x.fid);
+    ok(who + ': תגים בשער ובמסך הראשי ' + JSON.stringify(want), JSON.stringify(g) === JSON.stringify(want) && JSON.stringify(h) === JSON.stringify(want), JSON.stringify([g, h]));
+    if (!want.length) ok(who + ': בלי תגים אין גם כותרת "גם באפליקציה"', !(await o.p.$('.stores')));
+    await o.ctx.close();
+  }
+
   // ---------- שמות ----------
   await p.click('button[type=submit]');
   ok('בלי שמות: הודעת שגיאה, המיקוד בשדה הראשון, ולא מתחיל משחק', (await p.locator('#err').innerText()).includes('שני שמות') && await p.evaluate(() => document.activeElement.id === 'n1') && !(await p.$('.game')));
@@ -225,6 +246,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
 
   // ---------- עמודי מידע ----------
   ({ ctx, p } = await open());
+  ok('בתנאי השימוש יש סעיף סימנים מסחריים של Apple ושל Google', /App Store is a service mark of Apple Inc\./.test(fs.readFileSync(path.join(PUB, 'terms.html'), 'utf8')) && /Google Play והלוגו של Google Play/.test(fs.readFileSync(path.join(PUB, 'terms.html'), 'utf8')));
+  ok('התגים הם הקבצים הרשמיים בלי שינוי (זהים לאלה שבטריוויה)', require('crypto').createHash('sha256').update(fs.readFileSync(path.join(PUB, 'icons/badge-app-store-he.svg'))).digest('hex') === 'e0ed003efa194a29a51b70222ed5b3cce84c6192c08b3409c418f4ff212c195f' && require('crypto').createHash('sha256').update(fs.readFileSync(path.join(PUB, 'icons/badge-google-play-he.png'))).digest('hex') === '8d15dc1036350d62443089bf1e284d99e5c1389b9baac10e7bf1de9f8e5c1a66');
   for (const [file, h1] of [['privacy.html', 'מדיניות פרטיות'], ['terms.html', 'תנאי שימוש'], ['accessibility.html', 'הצהרת נגישות']]) {
     await p.goto(base + '/' + file);
     ok('עמוד ' + h1 + ' נטען, עם קישור חזרה למשחק', (await p.locator('h1').innerText()) === h1 && (await p.locator('nav a').getAttribute('href')) === '/');
