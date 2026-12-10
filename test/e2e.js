@@ -59,12 +59,14 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
   const storeInfo = (pg) => pg.evaluate(() => Array.from(document.querySelectorAll('.store')).map((a) => { const i = a.querySelector('img'); const r = i.getBoundingClientRect(); return { fid: a.dataset.fid, href: a.href, target: a.target, rel: a.rel, alt: i.alt, loaded: i.complete && i.naturalWidth > 0, h: r.height, w: r.width }; }));
   await p.waitForFunction(() => Array.from(document.querySelectorAll('.store img')).every((i) => i.complete && i.naturalWidth > 0));
   const stHome = await storeInfo(p);
-  ok('מסך ראשי במחשב: רק תג App Store (גוגל עוד לא באוויר)', stHome.length === 1 && stHome[0].fid === 'store-ios', JSON.stringify(stHome));
+  ok('מסך ראשי במחשב: שני התגים, App Store ראשון', stHome.length === 2 && stHome[0].fid === 'store-ios' && stHome[1].fid === 'store-android', JSON.stringify(stHome));
+  const gp = stHome[1] || {};
+  ok('התג של Google Play: הקישור לאפליקציה, נפתח בלשונית חדשה, טקסט חלופי, התג עצמו בגובה 48', gp.href === 'https://play.google.com/store/apps/details?id=com.roikodev.klafim' && gp.target === '_blank' && /noopener/.test(gp.rel) && gp.alt === 'כעת ב-Google Play' && gp.loaded && Math.abs(gp.h - 71.43) < 0.8 && (await p.evaluate(() => Math.round(document.querySelector('[data-fid=store-android]').getBoundingClientRect().height))) <= 49, JSON.stringify(gp));
   ok('התג של App Store: הקישור לאפליקציה, נפתח בלשונית חדשה, טקסט חלופי, בגובה 48', stHome[0] && stHome[0].href === 'https://apps.apple.com/il/app/id6842601387' && stHome[0].target === '_blank' && /noopener/.test(stHome[0].rel) && stHome[0].alt === 'להורדה ב-App Store' && stHome[0].loaded && Math.abs(stHome[0].h - 48) < 0.6, JSON.stringify(stHome[0]));
-  ok('התג לא חורג מרוחב המסך', stHome[0] && (await p.evaluate(() => { const r = document.querySelector('.store img').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })));
+  ok('התגים לא חורגים מרוחב המסך', stHome[0] && (await p.evaluate(() => Array.from(document.querySelectorAll('.store')).every((a) => { const r = a.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }))));
   for (const [who, ua, want] of [
     ['אייפון', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', ['store-ios']],
-    ['אנדרואיד', 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', []],
+    ['אנדרואיד', 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', ['store-android']],
   ]) {
     const o = await open({ userAgent: ua });
     await o.p.goto(base + '/'); await o.p.waitForSelector('.gate');

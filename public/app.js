@@ -30,10 +30,10 @@
 
   // הורדת האפליקציה: התגים הרשמיים של אפל ושל גוגל, בלי שום שינוי בקבצים (שמורים אצלנו, בלי טעינה מאתרים אחרים).
   // באייפון ובאייפד רק App Store, באנדרואיד רק Google Play, ובמחשב שניהם. לפי הכללים של אפל, App Store ראשון בשורה.
-  // GP_LIVE: מדליקים כשגוגל מאשרת את האפליקציה. עד אז התג של גוגל לא מוצג, ובאנדרואיד לא מוצג כלום.
+  // GP_LIVE: גוגל אישרה ופרסמה ב-10.12.2026. אם האפליקציה תרד מ-Google Play, מכבים כאן.
   const STORE_IOS = 'https://apps.apple.com/il/app/id6842601387';
   const STORE_ANDROID = 'https://play.google.com/store/apps/details?id=com.roikodev.klafim';
-  const GP_LIVE = false;
+  const GP_LIVE = true;
   const PLAT = (() => {
     const ua = navigator.userAgent || '';
     if (/android/i.test(ua)) return 'android';
