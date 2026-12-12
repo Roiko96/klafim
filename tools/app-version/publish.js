@@ -11,7 +11,8 @@
    - אם קיים הקובץ PAUSE ליד הסקריפט: לא עושים כלום.
    - שום סוד לא מודפס ולא נכתב ליומן.
    הרצה: node publish.js           (בודק וכותב)
-          node publish.js --check   (בודק ומדפיס, לא כותב שום דבר) */
+          node publish.js --check   (בודק ומדפיס, לא כותב שום דבר)
+          node publish.js --verify  (קורא את הקבצים שכבר פורסמו ומוודא שהם תקינים; לא פונה לחנויות) */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +30,7 @@ const PLAY = ENV.APPVER_PLAY || 'https://androidpublisher.googleapis.com';
 const GRACE_H = Number(ENV.APPVER_GRACE_H || 6);
 const NOW = ENV.APPVER_NOW ? Number(ENV.APPVER_NOW) : Date.now();
 const CHECK = process.argv.includes('--check');
+const VERIFY = process.argv.includes('--verify');
 
 const APPS = [
   { key: 'klafim', dir: '/srv/klafim/public', ios: '6842601387', pkg: 'com.roikodev.klafim' },
@@ -105,7 +107,27 @@ function writeAtomic(file, text, like) {
   fs.renameSync(tmp, file);
 }
 
+// בדיקת הקבצים שפורסמו: מבנה, כתובות חנות בלבד, ובעלות כמו שאר קבצי האתר
+function verify() {
+  let bad = 0;
+  for (const app of APPS) {
+    const dir = path.join(ROOT, app.dir), file = path.join(dir, 'app-version.json');
+    let d, st, like;
+    try { st = fs.statSync(file); } catch { say(`${app.key}: no file`); continue; }
+    try { d = JSON.parse(fs.readFileSync(file, 'utf8')); like = fs.statSync(path.join(dir, 'index.html')); } catch { say(`${app.key}: BAD not readable`); bad++; continue; }
+    const why = [];
+    if (d === null || typeof d !== 'object' || Object.keys(d).some((k) => k !== 'ios' && k !== 'android') || Object.keys(d).length === 0) why.push('shape');
+    if (d && d.ios && (/^\d+(\.\d+){0,3}$/.test(String(d.ios.version)) && d.ios.url === `https://apps.apple.com/il/app/id${app.ios}`) === false) why.push('ios');
+    if (d && d.android && (Number.isInteger(d.android.versionCode) && d.android.versionCode > 0 && d.android.url === `https://play.google.com/store/apps/details?id=${app.pkg}`) === false) why.push('android');
+    if (st.uid !== like.uid || st.gid !== like.gid) why.push('owner');
+    if ((st.mode & 0o777) !== 0o644) why.push('mode');
+    if (why.length) { say(`${app.key}: BAD ${why.join(',')}`); bad++; } else say(`${app.key}: ok ios ${d.ios ? d.ios.version : '-'} | android ${d.android ? d.android.versionCode : '-'}`);
+  }
+  process.exitCode = bad ? 1 : 0;
+}
+
 (async () => {
+  if (VERIFY) { verify(); return; }
   if (fs.existsSync(path.join(HOME, 'PAUSE'))) { say('paused (PAUSE file exists) - nothing done'); return; }
   let state = {};
   try { state = JSON.parse(fs.readFileSync(STATE, 'utf8')) || {}; } catch { state = {}; }

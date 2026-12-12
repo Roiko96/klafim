@@ -76,6 +76,16 @@ srv.listen(0, '127.0.0.1', async () => {
   ok('token and key never printed or logged', r.out.includes(TOKEN) === false && r.out.includes('PRIVATE KEY') === false && fs.readFileSync(path.join(ROOT, 'opt/app-version/log'), 'utf8').includes(TOKEN) === false && fs.readFileSync(path.join(ROOT, 'opt/app-version/state.json'), 'utf8').includes(TOKEN) === false);
   ok('file mode 644', (fs.statSync(path.join(ROOT, DIRS.trivia, 'app-version.json')).mode & 0o777) === 0o644);
 
+  r = await run(port, T0, ['--verify']);
+  ok('verify accepts the written files', r.code === 0 && (r.out.match(/: ok /g) || []).length === 4, r.out);
+  const tf = path.join(ROOT, DIRS.trivia, 'app-version.json'), keep = fs.readFileSync(tf, 'utf8');
+  fs.writeFileSync(tf, JSON.stringify({ ios: { version: '1.0.0', url: 'https://evil.example/x' } }));
+  r = await run(port, T0, ['--verify']);
+  ok('verify rejects a foreign link', r.code === 1 && /trivia: BAD ios/.test(r.out), r.out);
+  fs.writeFileSync(tf, '<html>'); r = await run(port, T0, ['--verify']);
+  ok('verify rejects a broken file', r.code === 1 && /trivia: BAD/.test(r.out), r.out);
+  fs.writeFileSync(tf, keep);
+
   console.log('2. the new version goes live: not announced before the waiting hours pass');
   S.ios = all({ version: '1.1.0' }); S.play = all(() => pub(4));
   r = await run(port, T0 + 1 * H);
