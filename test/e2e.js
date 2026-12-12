@@ -255,8 +255,25 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('V ' + name)
     ok('עמוד ' + h1 + ' נטען, עם קישור חזרה למשחק', (await p.locator('h1').innerText()) === h1 && (await p.locator('nav a').getAttribute('href')) === '/');
     await axe(p, h1);
   }
+  // עמודי התוכן לגוגל: טקסט אמיתי בלי JavaScript, נתונים מובנים תקינים, וקישור למשחק
+  const seo = require('../tools/mkseo.js');
+  for (const pg of seo.PAGES) {
+    const want = seo.cardsOf(pg);
+    const raw = await (await ctx.request.get(base + '/' + pg.slug + '.html')).text();
+    await p.goto(base + '/' + pg.slug + '.html');
+    const ld = await p.evaluate(() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } });
+    ok('עמוד התוכן "' + pg.h1 + '": כותרת, ' + want.length + ' קלפים בקוד העמוד עצמו, כתובת קנונית ונתונים מובנים',
+      (await p.locator('h1').innerText()) === pg.h1 && (raw.match(/<li>/g) || []).length === want.length && (await p.locator('ol.cards li').first().innerText()) === want[0]
+      && (await p.locator('link[rel=canonical]').getAttribute('href')) === 'https://klafim.roikodev.com/' + pg.slug + '.html' && !!ld && ld.url.endsWith(pg.slug + '.html') && !/[{}]/.test(want.join('')));
+    ok('עמוד התוכן "' + pg.h1 + '": כפתור למשחק וקישורים לשתי הרשימות האחרות', (await p.locator('a.btn.primary').first().getAttribute('href')) === '/' && (await p.locator('a[href$=".html"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')))).filter((h) => seo.PAGES.some((o) => '/' + o.slug + '.html' === h)).length === 2);
+    await axe(p, pg.h1);
+  }
+  await p.goto(base + '/'); await p.click('[data-act=enter]'); await p.waitForSelector('.home');
+  ok('במסך הראשי יש קישורים לשלושת עמודי התוכן', (await p.locator('footer.legal a').evaluateAll((a) => a.map((x) => x.getAttribute('href')))).filter((h) => seo.PAGES.some((o) => '/' + o.slug + '.html' === h)).length === 3);
+  const home = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); let hld = null; try { hld = JSON.parse(home.match(/ld\+json">(.*?)<\/script>/)[1]); } catch (e) { hld = null; }
+  ok('עמוד הבית: נתונים מובנים תקינים עם קישורי החנויות, ובאנר האפליקציה של ספארי', !!hld && JSON.stringify(hld).includes('id6842601387') && JSON.stringify(hld).includes('com.roikodev.klafim') && home.includes('<meta name="apple-itunes-app" content="app-id=6842601387">'));
   const sm = await (await ctx.request.get(base + '/sitemap.xml')).text(), rb = await (await ctx.request.get(base + '/robots.txt')).text();
-  ok('מפת האתר ו-robots.txt מוגשים, עם ארבעת העמודים', (sm.match(/<loc>https:\/\/klafim\.roikodev\.com\//g) || []).length === 4 && rb.includes('Sitemap: https://klafim.roikodev.com/sitemap.xml'));
+  ok('מפת האתר ו-robots.txt מוגשים, עם שבעת העמודים', (sm.match(/<loc>https:\/\/klafim\.roikodev\.com\//g) || []).length === 7 && rb.includes('Sitemap: https://klafim.roikodev.com/sitemap.xml'));
   const r404 = await p.goto(base + '/nope');
   ok('כתובת שלא קיימת: 404 עם עמוד מסודר', r404.status() === 404 && (await p.locator('a.btn').getAttribute('href')) === '/');
   await ctx.close();

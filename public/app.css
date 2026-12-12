@@ -120,5 +120,11 @@ dialog.sheet::backdrop{background:rgba(10,4,14,.72)}
 .doc li{margin:4px 0}
 .doc footer{margin-top:26px;color:var(--mute);font-size:.9rem}
 
+/* עמודי התוכן (רשימות קלפים) */
+.land h3{font-size:1.02rem;margin-top:12px}
+.land .cards{margin:6px 0;padding-inline-start:26px;display:grid;gap:8px}
+.land .cards li{padding-inline-start:4px}
+.land .btn{display:inline-flex;text-decoration:none;margin:6px 0}
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (forced-colors:active){.chip[aria-pressed="true"],.btn.primary,.timer.run{border:2px solid ButtonText}.lv:has(input:checked){outline:2px solid Highlight}}

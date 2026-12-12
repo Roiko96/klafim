@@ -92,7 +92,7 @@
       <div class="row"><button class="btn small" data-act="howto">איך משחקים</button><button class="btn small" data-act="share">שיתוף</button></div>
       ${stores()}
       <p class="stat">${TOTAL} קלפים · 4 רמות · הכול נשאר על המכשיר שלכם</p>
-      <footer class="legal"><p><a href="/privacy.html">מדיניות פרטיות</a> · <a href="/terms.html">תנאי שימוש</a> · <a href="/accessibility.html">הצהרת נגישות</a></p><p>פיתוח - <a href="https://roikodev.com" rel="noopener">roikodev.com</a></p></footer>
+      <footer class="legal"><p><a href="/sheelot-lezugot.html">שאלות לזוגות</a> · <a href="/sheelot-ledate-rishon.html">שאלות לדייט ראשון</a> · <a href="/mesimot-lezugot.html">משימות לזוגות</a></p><p><a href="/privacy.html">מדיניות פרטיות</a> · <a href="/terms.html">תנאי שימוש</a> · <a href="/accessibility.html">הצהרת נגישות</a></p><p>פיתוח - <a href="https://roikodev.com" rel="noopener">roikodev.com</a></p></footer>
     </main>`;
   }
 
