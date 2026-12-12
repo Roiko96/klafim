@@ -20,6 +20,11 @@
         "appleTeamId": "22UJU5D3F4",
         "appName": "הקלפים - משחק קלפים זוגי",
         "ascAppId": "6842601387"
+      },
+      "android": {
+        "serviceAccountKeyPath": "/root/RK-CRM/frontend/pc-api-key.json",
+        "track": "production",
+        "releaseStatus": "draft"
       }
     }
   }
