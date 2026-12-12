@@ -8,6 +8,7 @@ import { AccessibilityInfo, BackHandler, Linking, Platform, Pressable, ScrollVie
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { UpdateGate } from './src/ui/UpdateGate';
 import { scheduleOnRN } from 'react-native-worklets';
 import K, { Card, Game, LEVELS, TOTAL, decks } from './src/game';
 import { C, HL, LV, SITE, SPRING } from './src/theme';
@@ -270,11 +271,13 @@ export default function App() {
     <GestureHandlerRootView style={s.flex}>
     <SafeAreaProvider>
       <StatusBar style="light" />
+      <UpdateGate url={SITE + '/app-version.json'} bg={C.bg} ink={C.ink} mute={C.mute} accent={LV[1]} onAccent={C.dark}>
       <SafeAreaView style={s.root}>
         {body}
         {toast ? <View style={s.toast} pointerEvents="none"><Text testID="toast" style={s.toastT}>{toast}</Text></View> : null}
       </SafeAreaView>
       {howTo}
+      </UpdateGate>
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );

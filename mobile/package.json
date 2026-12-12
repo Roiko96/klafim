@@ -36,7 +36,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "verify": "node scripts/sync-data.js --check && tsc --noEmit && jest",
-    "e2e": "expo export --platform web --output-dir /tmp/klafim-web && node scripts/e2e-web.js /tmp/klafim-web"
+    "e2e": "expo export --platform web --output-dir /tmp/klafim-web && node scripts/e2e-web.js /tmp/klafim-web && node scripts/e2e-update.js /tmp/klafim-web gate,home"
   },
   "private": true,
   "jest": {
