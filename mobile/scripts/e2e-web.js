@@ -105,6 +105,29 @@ const T = (id) => `[data-testid="${id}"]`;
   ok('כפתורים בגודל נגיעה נוח (44 לפחות)', await p.evaluate(() => ['next', 'skip', 'home-x', 'howto', 'chip-1', 'chip-4'].every((id) => { const r = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
   await ctx.close();
 
+  // מגע: הקלף עוקב אחרי האצבע, הגיליון נסגר במשיכה, וסרגל הפעולות לא מסתיר את הקלף
+  ({ ctx, p } = await open()); await begin(p, 'נועה', 'איתי', 1, false);
+  const box = (id) => p.locator(T(id)).boundingBox();
+  const dragBy = async (id, dx, dy) => { const b = await box(id); const x = b.x + b.width / 2, y = b.y + Math.min(b.height / 2, 30); await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(x + (dx * i) / 8, y + (dy * i) / 8); await p.waitForTimeout(16); } return async () => { await p.mouse.up(); }; };
+  const c0 = await txt(p, 'card-text'), x0 = (await box('card')).x;
+  let up = await dragBy('card', 60, 0); const xMid = (await box('card')).x; await up(); await p.waitForTimeout(1600); const xBack = (await box('card')).x;
+  ok('משיכה קצרה: הקלף זז עם האצבע וחוזר למקום, בלי להחליף קלף', Math.abs(xMid - x0) > 20 && Math.abs(xBack - x0) < 2 && (await txt(p, 'card-text')) === c0, `${x0} -> ${xMid} -> ${xBack}`);
+  up = await dragBy('card', 230, 0); await up(); await p.waitForTimeout(900);
+  ok('החלקה ארוכה: עוברים לקלף הבא, והוא יושב במקום', (await txt(p, 'card-text')) !== c0 && Math.abs((await box('card')).x - x0) < 2);
+  const c1 = await txt(p, 'card-text'); up = await dragBy('card', -230, 0); await up(); await p.waitForTimeout(900);
+  ok('החלקה לצד השני: גם היא מעבירה קלף', (await txt(p, 'card-text')) !== c1);
+  const dock = await box('dock'), cardB = await box('card');
+  ok('סרגל הפעולות צף בתחתית ולא מסתיר את הקלף', dock.y + dock.height <= 844 && cardB.y + cardB.height <= dock.y + 1, `קלף עד ${Math.round(cardB.y + cardB.height)}, סרגל מ-${Math.round(dock.y)}`);
+  await tap(p, 'howto'); await p.waitForSelector(T('how')); await p.waitForTimeout(700);
+  const h0 = (await box('how')).y; up = await dragBy('how', 0, 40); const hMid = (await box('how')).y; await up(); await p.waitForTimeout(1600); const hBack = (await p.locator(T('how')).count()) ? (await box('how')).y : -1;
+  ok('גיליון ההוראות: משיכה קצרה למטה מחזירה אותו למקום', hMid - h0 > 15 && Math.abs(hBack - h0) < 2, `${h0} -> ${hMid} -> ${hBack}`);
+  up = await dragBy('how', 0, 260); await up(); await p.waitForSelector(T('how'), { state: 'detached' });
+  ok('גיליון ההוראות: משיכה ארוכה למטה סוגרת אותו', !(await p.locator(T('how')).count()));
+  await tap(p, 'howto'); await p.waitForSelector(T('how')); await p.waitForTimeout(500); await tap(p, 'how-x'); await p.waitForSelector(T('how'), { state: 'detached' });
+  ok('גיליון ההוראות: ✕ סוגר', !(await p.locator(T('how')).count()));
+  if (process.env.LOOK) { await p.screenshot({ path: process.env.LOOK + '/game.png' }); await tap(p, 'howto'); await p.waitForTimeout(700); await p.screenshot({ path: process.env.LOOK + '/how.png' }); }
+  await ctx.close();
+
   ok('אין שגיאות בקונסול', problems.length === 0, problems.slice(0, 3).join(' | '));
 
   // צילומי מסך לחנויות: רק מרמות 1 ו-2, בדיוק מה שהמשתמש רואה
