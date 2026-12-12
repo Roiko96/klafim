@@ -10,6 +10,10 @@
    - הגרסה המוכרזת לא יורדת אף פעם. תשובה חסרה או לא תקינה מחנות: הקובץ נשאר כמו שהוא.
    - אם קיים הקובץ PAUSE ליד הסקריפט: לא עושים כלום.
    - שום סוד לא מודפס ולא נכתב ליומן.
+   - RK (אפליקציית Capacitor שטוענת את האתר): אין קובץ באתר; המינימום נכתב לקובץ שה-API של RK כבר יודע לקרוא
+     (/root/rkcrm_uploads/_version_gate.json -> /api/version). ברירת המחדל: אוכפים רק גרסה שעלתה לחנות אחרי ההתקנה
+     (מה שהיה חי ברגע ההתקנה הוא קו הבסיס, ומי שנמצא על גרסה ישנה לא נחסם פתאום). כדי לאכוף גם את מה שחי היום:
+     touch RK-ENFORCE-NOW ליד הסקריפט. קובץ ידני שמישהו אחר שם שם לא נדרס אף פעם.
    הרצה: node publish.js           (בודק וכותב)
           node publish.js --check   (בודק ומדפיס, לא כותב שום דבר)
           node publish.js --verify  (קורא את הקבצים שכבר פורסמו ומוודא שהם תקינים; לא פונה לחנויות) */
@@ -38,6 +42,8 @@ const APPS = [
   { key: 'tod', dir: '/srv/tod/public', ios: '6840018175', pkg: 'com.roikodev.tod' },
   { key: 'betokef', dir: '/srv/tokef/web', ios: '6794474906', pkg: 'com.roikodev.betokef' },
 ];
+
+const RK = { key: 'rk', gate: '/root/rkcrm_uploads/_version_gate.json', ios: '6762461682', pkg: 'il.co.meetme.rkcrm' };
 
 const out = [];
 const say = (s) => { out.push(s); console.log(s); };
@@ -123,7 +129,66 @@ function verify() {
     if ((st.mode & 0o777) !== 0o644) why.push('mode');
     if (why.length) { say(`${app.key}: BAD ${why.join(',')}`); bad++; } else say(`${app.key}: ok ios ${d.ios ? d.ios.version : '-'} | android ${d.android ? d.android.versionCode : '-'}`);
   }
+  const g = rkRead();
+  if (g.state === 'none') say('rk: no gate file (nothing newer than the baseline yet)');
+  else if (g.state === 'foreign') say('rk: manual gate file present (not ours) - left alone');
+  else if (g.state === 'ours' && rkShapeOk(g.doc)) say(`rk: ok android ${g.doc.minBuild.android} | ios ${g.doc.minBuild.iosVersion || '-'}`);
+  else { say('rk: BAD gate file'); bad++; }
   process.exitCode = bad ? 1 : 0;
+}
+
+// RK: קריאת קובץ השער הקיים. ours = אנחנו כתבנו אותו; foreign = מישהו אחר (לא נוגעים); none = אין; broken = שלנו ושבור
+function rkRead() {
+  const file = path.join(ROOT, RK.gate);
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch { return { state: 'none' }; }
+  let d = null; try { d = JSON.parse(raw); } catch { d = null; }
+  if (d && typeof d === 'object' && d.by === 'app-version') return { state: 'ours', doc: d, raw };
+  return { state: 'foreign', raw };
+}
+function rkShapeOk(d) {
+  const m = d && d.minBuild;
+  if (!m || typeof m !== 'object') return false;
+  if (Object.keys(d).some((k) => k !== 'minBuild' && k !== 'by')) return false;
+  if (Object.keys(m).some((k) => k !== 'ios' && k !== 'android' && k !== 'iosVersion')) return false;
+  if (m.ios !== 1) return false;
+  if (!(Number.isInteger(m.android) && m.android > 0)) return false;
+  if (m.iosVersion !== undefined && !/^\d+(\.\d+){0,3}$/.test(String(m.iosVersion))) return false;
+  return true;
+}
+// RK: מה אוכפים. קו הבסיס נקבע בתצפית הראשונה; אוכפים רק מה שגבוה ממנו (אלא אם קיים RK-ENFORCE-NOW).
+async function rkGate(state, tok) {
+  const file = path.join(ROOT, RK.gate), dir = path.dirname(file);
+  if (!fs.existsSync(dir)) { say('rk: uploads folder not found - skipped'); return { wrote: 0, bad: 1 }; }
+  const st = state.rk || {};
+  const [i, a] = await Promise.all([iosLive(RK), androidLive(RK, tok)]);
+  const next = { ios: st.ios, android: st.android, base: { ...(st.base || {}) } };
+  if (i.value !== undefined) next.ios = settle(st.ios, i.value, (x, y) => cmp(x, y) > 0);
+  if (a.value !== undefined) next.android = settle(st.android, a.value, (x, y) => x > y);
+  if (next.base.ios === undefined && next.ios && next.ios.announced !== undefined) next.base.ios = next.ios.announced;
+  if (next.base.android === undefined && next.android && next.android.announced !== undefined) next.base.android = next.android.announced;
+  const now = fs.existsSync(path.join(HOME, 'RK-ENFORCE-NOW'));
+  const iosV = next.ios && next.ios.announced !== undefined && (now || cmp(next.ios.announced, next.base.ios) > 0) ? next.ios.announced : undefined;
+  const andC = next.android && next.android.announced !== undefined && (now || next.android.announced > next.base.android) ? next.android.announced : undefined;
+  const wait = (p) => (p && p.pending ? ` (store shows ${p.pending.value}, announcing after ${Math.max(0, Math.ceil(GRACE_H - (NOW - p.pending.since) / 3600e3))}h)` : '');
+  say(`rk: ios ${i.value !== undefined ? 'live ' + i.value : 'X ' + i.why} -> baseline ${next.base.ios !== undefined ? next.base.ios : '-'}, enforcing ${iosV !== undefined ? iosV : '-'}${wait(next.ios)} | android ${a.value !== undefined ? 'live ' + a.value + (a.note ? ' ' + a.note : '') : 'X ' + a.why} -> baseline ${next.base.android !== undefined ? next.base.android : '-'}, enforcing ${andC !== undefined ? andC : '-'}${wait(next.android)}${now ? ' [RK-ENFORCE-NOW]' : ''}`);
+  state.rk = next;
+  const bad = i.value === undefined || a.value === undefined ? 1 : 0;
+  if (CHECK) return { wrote: 0, bad };
+  if (iosV === undefined && andC === undefined) return { wrote: 0, bad };
+  const cur = rkRead();
+  if (cur.state === 'foreign') { say('rk: manual gate file present (not ours) - left alone'); return { wrote: 0, bad: 1 }; }
+  const prev = cur.state === 'ours' && cur.doc.minBuild ? cur.doc.minBuild : {};
+  // לא יורדים אף פעם: מה שכבר נאכף נשאר גם אם הערך החדש חסר
+  const mb = { ios: 1, android: Math.max(andC || 1, Number.isInteger(prev.android) ? prev.android : 1) };
+  const keepV = typeof prev.iosVersion === 'string' && /^\d+(\.\d+){0,3}$/.test(prev.iosVersion) ? prev.iosVersion : undefined;
+  const v = iosV !== undefined && (keepV === undefined || cmp(iosV, keepV) > 0) ? iosV : keepV;
+  if (v !== undefined) mb.iosVersion = v;
+  const text = JSON.stringify({ minBuild: mb, by: 'app-version' }) + '\n';
+  if (cur.raw === text) return { wrote: 0, bad };
+  writeAtomic(file, text, dir);
+  say(`rk: wrote ${RK.gate}`);
+  return { wrote: 1, bad };
 }
 
 (async () => {
@@ -153,6 +218,7 @@ function verify() {
     if (CHECK) continue;
     if (Object.keys(doc).length && cur !== text) { writeAtomic(file, text, index); wrote++; say(`${app.key}: wrote ${app.dir}/app-version.json`); }
   }
+  const g = await rkGate(state, tok); wrote += g.wrote; bad += g.bad;
   if (CHECK) { say('check only - nothing written'); return; }
   state._last = { at: new Date(NOW).toISOString(), wrote, problems: bad };
   fs.mkdirSync(HOME, { recursive: true });

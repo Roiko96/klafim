@@ -6,13 +6,17 @@ const { execFile } = require('child_process');
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'appver-'));
 const DIRS = { klafim: '/srv/klafim/public', trivia: '/srv/trivia/public', tod: '/srv/tod/public', betokef: '/srv/tokef/web' };
-const IOS = { 6842601387: 'com.roikodev.klafim', 6840268200: 'com.roikodev.trivia', 6840018175: 'com.roikodev.tod', 6794474906: 'com.roikodev.betokef' };
+const IOS = { 6842601387: 'com.roikodev.klafim', 6840268200: 'com.roikodev.trivia', 6840018175: 'com.roikodev.tod', 6794474906: 'com.roikodev.betokef', 6762461682: 'il.co.meetme.rkcrm' };
 for (const d of Object.values(DIRS)) { fs.mkdirSync(path.join(ROOT, d), { recursive: true }); fs.writeFileSync(path.join(ROOT, d, 'index.html'), '<html></html>'); }
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const PEM = privateKey.export({ type: 'pkcs8', format: 'pem' });
 const KEY = path.join(ROOT, 'key.json');
 fs.writeFileSync(KEY, JSON.stringify({ client_email: 'test@example.iam.gserviceaccount.com', private_key: PEM }));
 const TOKEN = 'tok-' + crypto.randomBytes(8).toString('hex');
+const GATE = path.join(ROOT, 'root/rkcrm_uploads/_version_gate.json');
+fs.mkdirSync(path.dirname(GATE), { recursive: true });
+const gate = () => { try { return fs.readFileSync(GATE, 'utf8'); } catch { return null; } };
+const rkState = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'opt/app-version/state.json'), 'utf8')).rk; } catch { return null; } };
 
 // מצב החנויות המדומות, משתנה בין התרחישים
 const S = { ios: {}, play: {}, playStatus: 200, tokenStatus: 200, seenAuth: 0 };
@@ -75,9 +79,10 @@ srv.listen(0, '127.0.0.1', async () => {
   ok('all four files written', ['klafim', 'trivia', 'tod', 'betokef'].every((k) => read(k)));
   ok('token and key never printed or logged', r.out.includes(TOKEN) === false && r.out.includes('PRIVATE KEY') === false && fs.readFileSync(path.join(ROOT, 'opt/app-version/log'), 'utf8').includes(TOKEN) === false && fs.readFileSync(path.join(ROOT, 'opt/app-version/state.json'), 'utf8').includes(TOKEN) === false);
   ok('file mode 644', (fs.statSync(path.join(ROOT, DIRS.trivia, 'app-version.json')).mode & 0o777) === 0o644);
+  ok('rk: first run only records the baseline, no gate file', gate() === null && JSON.stringify(rkState().base) === JSON.stringify({ ios: '1.0.0', android: 3 }) && /rk: ios live 1\.0\.0 -> baseline 1\.0\.0, enforcing - \| android live 3 -> baseline 3, enforcing -/.test(r.out), r.out);
 
   r = await run(port, T0, ['--verify']);
-  ok('verify accepts the written files', r.code === 0 && (r.out.match(/: ok /g) || []).length === 4, r.out);
+  ok('verify accepts the written files', r.code === 0 && (r.out.match(/: ok /g) || []).length === 4 && /rk: no gate file/.test(r.out), r.out);
   const tf = path.join(ROOT, DIRS.trivia, 'app-version.json'), keep = fs.readFileSync(tf, 'utf8');
   fs.writeFileSync(tf, JSON.stringify({ ios: { version: '1.0.0', url: 'https://evil.example/x' } }));
   r = await run(port, T0, ['--verify']);
@@ -92,8 +97,12 @@ srv.listen(0, '127.0.0.1', async () => {
   ok('still old right after going live', read('trivia').ios.version === '1.0.0' && read('trivia').android.versionCode === 3, r.out);
   r = await run(port, T0 + 6 * H);
   ok('still old after 5 hours', read('trivia').ios.version === '1.0.0' && read('trivia').android.versionCode === 3, r.out);
+  ok('rk: no gate during the waiting hours', gate() === null, r.out);
   r = await run(port, T0 + 7 * H);
   ok('announced after 6 hours', read('trivia').ios.version === '1.1.0' && read('trivia').android.versionCode === 4, r.out);
+  ok('rk: gate written for the version that came after the baseline', gate() === JSON.stringify({ minBuild: { ios: 1, android: 4, iosVersion: '1.1.0' }, by: 'app-version' }) + '\n' && (fs.statSync(GATE).mode & 0o777) === 0o644, String(gate()));
+  r = await run(port, T0 + 7 * H, ['--verify']);
+  ok('rk: verify accepts our gate file', r.code === 0 && /rk: ok android 4 \| ios 1\.1\.0/.test(r.out), r.out);
   const mt = fs.statSync(path.join(ROOT, DIRS.trivia, 'app-version.json')).mtimeMs;
   r = await run(port, T0 + 8 * H);
   ok('no rewrite when nothing changed', fs.statSync(path.join(ROOT, DIRS.trivia, 'app-version.json')).mtimeMs === mt && /files written 0/.test(r.out), r.out);
@@ -120,7 +129,7 @@ srv.listen(0, '127.0.0.1', async () => {
   const before = JSON.stringify(['klafim', 'trivia', 'tod', 'betokef'].map(read));
   S.playStatus = 403; S.ios = {};
   r = await run(port, T0 + 60 * H);
-  ok('403 from Google and empty answer from Apple change nothing', JSON.stringify(['klafim', 'trivia', 'tod', 'betokef'].map(read)) === before && /problems 4/.test(r.out), r.out);
+  ok('403 from Google and empty answer from Apple change nothing', JSON.stringify(['klafim', 'trivia', 'tod', 'betokef'].map(read)) === before && /problems 5/.test(r.out), r.out);
   S.playStatus = 200; S.tokenStatus = 500; S.ios = all({ version: '9.9.9', bundle: 'com.other.app' });
   r = await run(port, T0 + 61 * H); await run(port, T0 + 80 * H);
   ok('no token, and an answer for another app, change nothing', JSON.stringify(['klafim', 'trivia', 'tod', 'betokef'].map(read)) === before, r.out);
@@ -130,6 +139,8 @@ srv.listen(0, '127.0.0.1', async () => {
   S.play = all(() => [rev(9)]);
   await run(port, T0 + 101 * H); r = await run(port, T0 + 120 * H);
   ok('a release that is only in review is never announced', JSON.stringify(['klafim', 'trivia', 'tod', 'betokef'].map(read)) === before && /no published release/.test(r.out), r.out);
+
+  ok('rk: gate untouched through all the bad answers', gate() === JSON.stringify({ minBuild: { ios: 1, android: 4, iosVersion: '1.1.0' }, by: 'app-version' }) + '\n', String(gate()));
 
   console.log('6. pause, deleted file, missing folder');
   fs.writeFileSync(path.join(ROOT, 'opt/app-version/PAUSE'), '');
@@ -151,6 +162,45 @@ srv.listen(0, '127.0.0.1', async () => {
     ok('new file gets the owner of the site files (1000:1000)', st.uid === 1000 && st.gid === 1000);
   }
   ok('Google was asked with the token', S.seenAuth > 0);
+
+  console.log('7. RK gate: manual file, enforce-now switch, one store only, broken file');
+  const SF = path.join(ROOT, 'opt/app-version/state.json');
+  const dropRk = () => { const j = JSON.parse(fs.readFileSync(SF, 'utf8')); delete j.rk; fs.writeFileSync(SF, JSON.stringify(j)); };
+  S.ios = all({ version: '1.1.0' }); S.ios['il.co.meetme.rkcrm'] = { version: '1.0.38' }; S.play = all(() => pub(4)); S.play['il.co.meetme.rkcrm'] = pub(38);
+  fs.writeFileSync(GATE, JSON.stringify({ minBuild: { ios: 50, android: 50 } })); dropRk();
+  fs.writeFileSync(path.join(ROOT, 'opt/app-version/RK-ENFORCE-NOW'), '');
+  r = await run(port, T0 + 150 * H);
+  ok('a manual gate file is never overwritten', gate() === JSON.stringify({ minBuild: { ios: 50, android: 50 } }) && /manual gate file present/.test(r.out), r.out);
+  r = await run(port, T0 + 150 * H, ['--verify']);
+  ok('verify reports the manual file without failing', r.code === 0 && /rk: manual gate file present/.test(r.out), r.out);
+  fs.unlinkSync(GATE); dropRk();
+  r = await run(port, T0 + 151 * H);
+  ok('RK-ENFORCE-NOW: what is live today is enforced at once', gate() === JSON.stringify({ minBuild: { ios: 1, android: 38, iosVersion: '1.0.38' }, by: 'app-version' }) + '\n', String(gate()));
+  fs.unlinkSync(path.join(ROOT, 'opt/app-version/RK-ENFORCE-NOW')); fs.unlinkSync(GATE); dropRk();
+  r = await run(port, T0 + 152 * H);
+  ok('without the switch: baseline only, nobody blocked', gate() === null && JSON.stringify(rkState().base) === JSON.stringify({ ios: '1.0.38', android: 38 }), r.out);
+  S.play['il.co.meetme.rkcrm'] = pub(39);
+  await run(port, T0 + 153 * H); r = await run(port, T0 + 160 * H);
+  ok('only Android moved: Android enforced, iPhone not', gate() === JSON.stringify({ minBuild: { ios: 1, android: 39 }, by: 'app-version' }) + '\n', String(gate()));
+  S.ios['il.co.meetme.rkcrm'] = { version: '1.0.39' }; S.playStatus = 403;
+  await run(port, T0 + 161 * H); r = await run(port, T0 + 168 * H);
+  ok('iPhone moved while Google is silent: iPhone added, Android kept', gate() === JSON.stringify({ minBuild: { ios: 1, android: 39, iosVersion: '1.0.39' }, by: 'app-version' }) + '\n', String(gate()));
+  S.playStatus = 200; S.ios['il.co.meetme.rkcrm'] = { version: '1.0.1' }; S.play['il.co.meetme.rkcrm'] = pub(2);
+  await run(port, T0 + 169 * H); r = await run(port, T0 + 180 * H);
+  ok('lower store values never lower the gate', gate() === JSON.stringify({ minBuild: { ios: 1, android: 39, iosVersion: '1.0.39' }, by: 'app-version' }) + '\n', String(gate()));
+  S.play['il.co.meetme.rkcrm'] = [...pub(39), rev(40)]; S.ios['il.co.meetme.rkcrm'] = { version: '1.0.39' };
+  r = await run(port, T0 + 181 * H); r = await run(port, T0 + 200 * H);
+  ok('a build that is only in review is not enforced', gate() === JSON.stringify({ minBuild: { ios: 1, android: 39, iosVersion: '1.0.39' }, by: 'app-version' }) + '\n', String(gate()));
+  const keepG = gate();
+  fs.writeFileSync(GATE, JSON.stringify({ minBuild: { ios: 1, android: -3, iosVersion: 'x' }, by: 'app-version' }));
+  r = await run(port, T0 + 200 * H, ['--verify']);
+  ok('verify rejects a broken gate file of ours', r.code === 1 && /rk: BAD gate file/.test(r.out), r.out);
+  fs.writeFileSync(GATE, keepG);
+  r = await run(port, T0 + 201 * H, ['--check']);
+  ok('check mode prints the rk line and writes nothing', /rk: ios live 1\.0\.39/.test(r.out) && gate() === keepG && /check only/.test(r.out), r.out);
+  fs.rmSync(path.dirname(GATE), { recursive: true });
+  r = await run(port, T0 + 202 * H);
+  ok('missing uploads folder: rk skipped, the other apps fine', /rk: uploads folder not found/.test(r.out) && r.code === 0, r.out);
 
   srv.close();
   fs.rmSync(ROOT, { recursive: true, force: true });
